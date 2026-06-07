@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .task-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+    .filters {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .form-control {
+        padding: 0.5rem;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        outline: none;
+    }
+    
+    .task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+    .task-item {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-left: 4px solid var(--primary);
+    }
+    .task-item.status-completed { border-left-color: #10b981; opacity: 0.8; }
+    .task-item.status-in_progress { border-left-color: #f59e0b; }
+    .task-item.status-overdue { border-left-color: #ef4444; }
+    
+    .badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+    .badge-pending { background: #e5e7eb; color: #374151; }
+    .badge-in_progress { background: #fef3c7; color: #92400e; }
+    .badge-completed { background: #d1fae5; color: #065f46; }
+    .badge-overdue { background: #fee2e2; color: #991b1b; }
+    
+    /* Modal */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 100;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        align-items: center;
+        justify-content: center;
+    }
+    .modal-content {
+        background: white;
+        padding: 2rem;
+        border-radius: 12px;
+        width: 100%;
+        max-width: 500px;
+    }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+    .form-group input, .form-group select, .form-group textarea {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+    }
+</style>
+
+<div class="task-header">
+    <h1>Quản lý công việc</h1>
+    <button class="btn" onclick="openModal('addModal')"><i class="fas fa-plus"></i> Thêm công việc</button>
+</div>
+
+<div class="card">
+    <form class="filters" method="GET" action="{{ url_for('task.list_tasks') }}">
+        <input type="text" name="search" class="form-control" placeholder="Tìm kiếm..." value="{{ current_search or '' }}" style="flex: 1;">
+        <select name="status" class="form-control">
+            <option value="">Tất cả trạng thái</option>
+            <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>Chưa làm</option>
+            <option value="in_progress" {% if current_status == 'in_progress' %}selected{% endif %}>Đang làm</option>
+            <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>Hoàn thành</option>
+            <option value="overdue" {% if current_status == 'overdue' %}selected{% endif %}>Quá hạn</option>
+        </select>
+        <button type="submit" class="btn">Lọc</button>
+        <a href="{{ url_for('task.list_tasks') }}" class="btn" style="background:#6b7280;">Xóa lọc</a>
+    </form>
+
+    <div class="task-list">
+        {% for task in tasks %}
+        <div class="task-item status-{{ task.status }}">
+            <div style="flex: 1;">
+                <h3 style="margin-bottom: 0.5rem; {% if task.status == 'completed' %}text-decoration: line-through;{% endif %}">{{ task.title }}</h3>
+                <p style="color: var(--text-muted); margin-bottom: 0.5rem;">{{ task.description or 'Không có mô tả' }}</p>
+                <div style="display: flex; gap: 1rem; align-items: center;">
+                    <span class="badge badge-{{ task.status }}">
+                        {% if task.status == 'pending' %}Chưa làm
+                        {% elif task.status == 'in_progress' %}Đang làm
+                        {% elif task.status == 'completed' %}Hoàn thành
+                        {% elif task.status == 'overdue' %}Quá hạn
+                        {% endif %}
+                    </span>
+                    <span style="font-size: 0.9rem; color: var(--text-muted);">
+                        <i class="far fa-calendar-alt"></i> 
+                        {{ task.deadline.strftime('%H:%M %d/%m/%Y') if task.deadline else 'Không có hạn' }}
+                    </span>
+                </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <button class="btn" style="background: #f59e0b;" onclick="openEditModal({{ task.id }}, '{{ task.title|replace("'", "\\'") }}', '{{ task.description|replace("'", "\\'") or "" }}', '{{ task.status }}', '{{ task.deadline.strftime('%Y-%m-%dT%H:%M') if task.deadline else '' }}')">
+                    <i class="fas fa-edit"></i> Sửa
+                </button>
+                <form method="POST" action="{{ url_for('task.delete_task', id=task.id) }}" onsubmit="return confirm('Xóa công việc này?');">
+                    <button type="submit" class="btn" style="background: #ef4444; width: 100%;"><i class="fas fa-trash"></i> Xóa</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            Không tìm thấy công việc nào.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal Thêm -->
+<div id="addModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 1.5rem;">Thêm công việc mới</h2>
+        <form method="POST" action="{{ url_for('task.add_task') }}">
+            <div class="form-group">
+                <label>Tiêu đề *</label>
+                <input type="text" name="title" required>
+            </div>
+            <div class="form-group">
+                <label>Mô tả</label>
+                <textarea name="description" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Thời hạn (Deadline)</label>
+                <input type="datetime-local" name="deadline">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                <button type="button" class="btn" style="background: #6b7280;" onclick="closeModal('addModal')">Hủy</button>
+                <button type="submit" class="btn">Lưu lại</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Sửa -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-bottom: 1.5rem;">Sửa công việc</h2>
+        <form id="editForm" method="POST">
+            <div class="form-group">
+                <label>Tiêu đề *</label>
+                <input type="text" name="title" id="edit_title" required>
+            </div>
+            <div class="form-group">
+                <label>Mô tả</label>
+                <textarea name="description" id="edit_description" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Trạng thái</label>
+                <select name="status" id="edit_status">
+                    <option value="pending">Chưa làm</option>
+                    <option value="in_progress">Đang làm</option>
+                    <option value="completed">Hoàn thành</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Thời hạn (Deadline)</label>
+                <input type="datetime-local" name="deadline" id="edit_deadline">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                <button type="button" class="btn" style="background: #6b7280;" onclick="closeModal('editModal')">Hủy</button>
+                <button type="submit" class="btn">Cập nhật</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    
+    function openEditModal(id, title, desc, status, deadline) {
+        document.getElementById('editForm').action = '/tasks/edit/' + id;
+        document.getElementById('edit_title').value = title;
+        document.getElementById('edit_description').value = desc;
+        document.getElementById('edit_status').value = status;
+        document.getElementById('edit_deadline').value = deadline;
+        openModal('editModal');
+    }
+</script>
+{% endblock %}

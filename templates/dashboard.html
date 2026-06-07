@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .stat-card {
+        padding: 1.5rem;
+        border-radius: 12px;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .stat-card h3 { font-size: 2rem; margin-bottom: 0.5rem; }
+    .stat-card p { font-size: 1rem; font-weight: 500; opacity: 0.9; }
+    
+    .bg-primary { background: linear-gradient(135deg, #4f46e5, #4338ca); }
+    .bg-success { background: linear-gradient(135deg, #10b981, #059669); }
+    .bg-warning { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .bg-danger { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    
+    .weather-panel {
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+    }
+    .weather-icon {
+        font-size: 4rem;
+        animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+</style>
+
+<h1 style="margin-bottom: 2rem;">Bảng điều khiển</h1>
+
+<div class="stats-grid">
+    <div class="stat-card bg-primary">
+        <h3>{{ total }}</h3>
+        <p>Tổng công việc</p>
+    </div>
+    <div class="stat-card bg-success">
+        <h3>{{ completed }}</h3>
+        <p>Đã hoàn thành</p>
+    </div>
+    <div class="stat-card bg-warning">
+        <h3>{{ pending + in_progress }}</h3>
+        <p>Đang thực hiện</p>
+    </div>
+    <div class="stat-card bg-danger">
+        <h3>{{ overdue }}</h3>
+        <p>Quá hạn</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 2rem;">
+    <h2>Tỷ lệ hoàn thành: {{ completion_rate }}%</h2>
+    <div style="width: 100%; height: 20px; background: #e5e7eb; border-radius: 10px; margin-top: 1rem; overflow: hidden;">
+        <div style="height: 100%; width: {{ completion_rate }}%; background: #10b981; transition: width 1s ease-in-out;"></div>
+    </div>
+</div>
+
+<div class="card">
+    <h2 style="margin-bottom: 1.5rem;">Thời tiết & Gợi ý hôm nay</h2>
+    {% if weather.error %}
+        <p style="color: #ef4444;">{{ weather.error }}</p>
+    {% else %}
+        <div class="weather-panel">
+            <div class="weather-icon">{{ weather.icon }}</div>
+            <div>
+                <h3 style="font-size: 2rem; color: var(--primary); margin-bottom: 0.5rem;">{{ weather.temperature }}°C</h3>
+                <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">{{ weather.condition }}</p>
+                <p style="color: var(--text-muted);"><i class="fas fa-lightbulb" style="color:#f59e0b;"></i> {{ weather.suggestion }}</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
